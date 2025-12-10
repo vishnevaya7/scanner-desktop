@@ -1,4 +1,3 @@
-# controller/scanner_controller.py — ИСПРАВЛЕНО С ИНТЕГРАЦИЕЙ UI И ФИЛЬТРОМ
 import logging
 from PySide6.QtCore import QObject, Signal
 from device.port_reader import PortReader
@@ -17,25 +16,32 @@ class ScannerController(QObject):
         self.port_reader = PortReader()
         self.port_reader.data_received.connect(self.handle_com_scan)
 
-        # Подключение клавиатурного ввода: используем существующий сигнал UI
+        # Подключение клавиатурного ввода: используем существующий сигнал UI (всегда активно)
         if hasattr(self.ui, 'barcode_submitted'):
             self.ui.barcode_submitted.connect(self.handle_keyboard_scan)
-            logger.debug("Клавиатурный режим подключён через barcode_submitted")
+            logger.debug("Клавиатурный ввод подключён через barcode_submitted")
         else:
-            logger.warning("UI не имеет сигнала barcode_submitted — клавиатурный режим не подключен")
+            logger.warning("UI не имеет сигнала barcode_submitted — клавиатурный ввод не подключен")
 
         # Подключаем отправку скана в WebSocket (если WS доступен)
         if hasattr(self.settings, 'ws') and self.settings.ws:
             self.scan_received.connect(self._send_to_websocket)
 
+        # Инициализируем COM-порт (всегда)
+        self._init_com_port()
+
+    def _init_com_port(self):
+        """Инициализация COM-порта (всегда активен)."""
+        com_config = self.settings.config.scan.com
+        self.port_reader.set_port(com_config)
+
     def handle_keyboard_scan(self, data: str):
         """Обработка скана из клавиатуры (Enter в QLineEdit)."""
-        if self.settings.mode == "keyboard":
-            self._process_scan(data.strip())  # Убираем пробелы
+        self._process_scan(data.strip())  # Убираем пробелы
 
     def handle_com_scan(self, data: str):
         """Обработка скана из COM-порта."""
-        if self.settings.mode == "com" and not data.startswith("[Ошибка") and not data.startswith("[INFO]"):
+        if not data.startswith("[Ошибка") and not data.startswith("[INFO]"):
             # Фильтр: игнорируем системные сообщения вроде "[INFO] Порт COM2 открыт"
             self._process_scan(data.strip())
 
@@ -43,7 +49,7 @@ class ScannerController(QObject):
         """Общая обработка скана: лог + эмит + отправка в WS."""
         if not data:  # Игнорируем пустые
             return
-        logger.info(f"Получен скан: {data} (режим: {self.settings.mode})")
+        logger.info(f"Получен скан: {data}")
         self.scan_received.emit(data)  # Для UI/других
 
     def _send_to_websocket(self, code: str):

@@ -1,4 +1,3 @@
-# websocket.py — ИСПРАВЛЕНО С АВТОРИЗАЦИЕЙ (ФИКС РЕКУРСИИ И ЛОГИНА)
 import json
 import logging
 import requests  # Для HTTP-запросов
@@ -94,11 +93,11 @@ class ScannerWebSocket(QObject):
         if self.ws.isValid():
             self.ws.close()
 
-    def send_status(self, mode: str, port: str | None = None):
+    def send_status(self, port: str | None = None):
         if not self.ws.isValid():
             logger.warning("WebSocket не подключен, статус не отправлен.")
             return
-        data = {"type": "status", "mode": mode, "port": port}
+        data = {"type": "status", "port": port}  # Убрали mode
         try:
             msg = json.dumps(data, ensure_ascii=False)
             logger.debug(f"Отправка статуса: {msg}")
@@ -122,7 +121,7 @@ class ScannerWebSocket(QObject):
         logger.info("WebSocket: подключено успешно!")
         self.connected.emit()
         # Опционально: отправить начальный статус после подключения
-        # self.send_status("com", "COM2")  # Раскомментировать, если нужно
+        # self.send_status("COM2")  # Раскомментировать, если нужно
 
     def on_disconnected(self):
         logger.warning("WebSocket: отключено")

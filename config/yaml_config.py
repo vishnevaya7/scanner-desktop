@@ -1,4 +1,3 @@
-# config/yaml_config.py
 from __future__ import annotations
 
 import logging
@@ -76,16 +75,9 @@ class Config:
             )
             logger.debug(f"Загружено COM: {com}")
 
-            # Scan mode
-            scan_mode = raw.get("scan", {}).get("mode", "keyboard")
-            if scan_mode not in ("com", "keyboard"):
-                logger.warning(f"Недопустимый scan.mode: '{scan_mode}' → используем 'keyboard'")
-                scan_mode = "keyboard"
-            scan = ScanConfig(com=com)
-            logger.info(f"Режим сканирования: {scan_mode}")
-
             # Общие настройки
             enable_logs = bool(raw.get("enable_logs", False))
+            scan = ScanConfig(com=com)
 
             config = cls(
                 backend=backend,

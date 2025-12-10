@@ -9,4 +9,4 @@ scan:
     bytesize: 8
     parity: N
     stop_bits: 1
-    timeout: 0.1
+    timeout: 1.0

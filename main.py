@@ -4,15 +4,13 @@ import sys
 from pathlib import Path
 from PySide6.QtWidgets import QApplication, QSystemTrayIcon, QMenu
 from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 
 from config.log_config import setup_logging
 from config.yaml_config import Config
 from controller.setting_controller import SettingsController
 from ui.scanner_widget import ScannerWidget
 from controller.scanner_controller import ScannerController
-
-
 
 # Вызовите это в самом начале main()
 setup_logging(level=logging.DEBUG)
@@ -49,10 +47,14 @@ def main():
     app = QApplication(sys.argv)
     app.setQuitOnLastWindowClosed(False)
 
-    config = Config.load(CONFIG_PATH)
-
+    # Создаём UI и показываем его сразу (пустым, но отрисованным)
     ui = ScannerWidget()
     ui.show()
+
+    # Принудительно обновляем события и перерисовываем UI, чтобы избежать "белого" экрана
+    app.processEvents()
+    ui.repaint()
+    app.processEvents()  # Дополнительный вызов для гарантии отрисовки
 
     # Создаём трей
     tray_icon = QSystemTrayIcon(parent=app)
@@ -72,17 +74,21 @@ def main():
 
     def open_settings():
         ui.settings_requested.emit()
+
     def update_tray_icon(status: str):
         tray_icon.setIcon(create_tray_icon(status))
-    settings_controller= SettingsController(ui=ui, config=config, on_status_change=update_tray_icon)
+
+    config = Config.load(CONFIG_PATH)
+    settings_controller = SettingsController(ui=ui, config=config, on_status_change=update_tray_icon)
     controller_ref = [None]  # для перезапуска
 
     def restart_controller():
-        ScannerController(
-            ui=ui,settings_controller=settings_controller
+        if controller_ref[0]:
+            # Здесь можно добавить логику остановки старого контроллера, если нужно
+            pass
+        controller_ref[0] = ScannerController(
+            ui=ui, settings_controller=settings_controller
         )
-
-
 
     show_action.triggered.connect(show_window)
     settings_action.triggered.connect(open_settings)
@@ -101,9 +107,12 @@ def main():
 
     ui.closeEvent = on_close
 
-
-
-    controller_ref[0] = ScannerController(ui=ui, settings_controller=settings_controller)
+    # Отложенная инициализация контроллера (подключение) после отрисовки UI
+    # Увеличиваем задержку до 100 мс, чтобы дать время на полную отрисовку, особенно в debug
+    def init_controller():
+        logging.info("[MAIN] Инициализация контроллера...")
+        controller_ref[0] = ScannerController(ui=ui, settings_controller=settings_controller)
+        logging.info("[MAIN] Контроллер инициализирован.")
 
     sys.exit(app.exec())
 

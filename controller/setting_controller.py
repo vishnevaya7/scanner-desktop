@@ -11,7 +11,6 @@ logger = logging.getLogger(__name__)
 
 
 class SettingsController(QObject):
-    mode_changed = Signal(str)
     status_changed = Signal(str, str, str)  # text, status_key, color
 
     SUCCESS_COLOR = "#2E7D32"
@@ -23,7 +22,6 @@ class SettingsController(QObject):
         self.config = config
         self._on_status_change = on_status_change or (lambda s: None)
         self._current_status = "disconnected"
-        self._mode = "keyboard"
         self.current_port = None
 
         # WebSocket: инициализируем один раз
@@ -35,18 +33,6 @@ class SettingsController(QObject):
 
         # Применяем конфиг при старте (без пересоздания WS)
         self._apply_current_config()
-
-    @property
-    def mode(self) -> str:
-        return self._mode
-
-    @mode.setter
-    def mode(self, value: str):
-        if self._mode != value:
-            self._mode = value
-            logger.debug(f"Режим изменён на: {value}")
-            self.mode_changed.emit(value)
-            self._update_status()
 
     def _set_status(self, text: str, status: str = None, color: str = None):
         self.status_changed.emit(text, status or self._current_status, color)
@@ -65,14 +51,8 @@ class SettingsController(QObject):
         port = self.config.scan.com.port
         if self._is_port_available(port):
             logger.info(f"Открываем порт: {port}")
-            self.mode = "com"
             self.current_port = port
             self._set_status("Подключено", "connected", self.SUCCESS_COLOR)
-        else:
-            logger.warning(f"COM-порт недоступен: {port}")
-            self.mode = "keyboard"
-            self.current_port = None
-            self._set_status("COM-порт недоступен", "error", self.ERROR_COLOR)
         self._update_status()
 
     def _setup_websocket(self):
@@ -108,8 +88,8 @@ class SettingsController(QObject):
     def on_ws_connected(self):
         logger.info("WebSocket подключён")
         self.ui.set_ws_status("connected")
-        text = "Готов к сканированию" if self.mode == "com" else "Готов к работе"
-        color = self.SUCCESS_COLOR if self.mode == "com" else None
+        text = "Готов к сканированию"
+        color = self.SUCCESS_COLOR
         self._set_status(text, "connected", color)
         # Авто-отправка начального статуса после подключения
         self._update_status()
@@ -139,9 +119,9 @@ class SettingsController(QObject):
         if not self.ws or not self.ws.ws.isValid():  # Проверка на валидность соединения
             logger.debug("WebSocket не подключён — пропуск отправки статуса")
             return
-        port = self.current_port if self.mode == "com" else None
-        logger.debug(f"Отправка статуса: mode={self.mode}, port={port}")
-        self.ws.send_status(self.mode, port)
+        port = self.current_port
+        logger.debug(f"Отправка статуса: port={port}")
+        self.ws.send_status(port)
 
     def open_settings(self):
         logger.info("Открытие диалога настроек")
