@@ -1,0 +1,12 @@
+backend:
+  address: localhost:8000
+  login: admin
+enable_logs: false
+scan:
+  com:
+    port: COM2
+    baud_rate: 9600
+    bytesize: 8
+    parity: N
+    stop_bits: 1
+    timeout: 0.1
