@@ -3,6 +3,8 @@ import logging
 import json
 import serial.tools.list_ports
 from PySide6.QtCore import QObject, Signal
+
+from color_and_status import ColorEnum
 from config.yaml_config import Config
 from integration.websocket import ScannerWebSocket
 from ui.settings_widget import SettingsDialog
@@ -12,9 +14,6 @@ logger = logging.getLogger(__name__)
 
 class SettingsController(QObject):
     status_changed = Signal(str, str, str)  # text, status_key, color
-
-    SUCCESS_COLOR = "#2E7D32"
-    ERROR_COLOR = "#C62828"
 
     def __init__(self, ui, config: Config, on_status_change=None):
         super().__init__()
@@ -52,7 +51,7 @@ class SettingsController(QObject):
         if self._is_port_available(port):
             logger.info(f"Открываем порт: {port}")
             self.current_port = port
-            self._set_status("Подключено", "connected", self.SUCCESS_COLOR)
+            self._set_status("Подключено", "connected", ColorEnum.SUCCESS_COLOR.value)
         self._update_status()
 
     def _setup_websocket(self):

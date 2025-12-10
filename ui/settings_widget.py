@@ -6,7 +6,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QPushButton, QMessageBox, QDoubleSpinBox
 )
 from PySide6.QtGui import QPalette
-from PySide6.QtCore import Qt
 import serial.tools.list_ports
 import serial  # требуется для STOPBITS_ONE_POINT_FIVE
 
@@ -149,12 +148,6 @@ class SettingsDialog(QDialog):
         self.timeout_spin.setValue(com.timeout)
         logger.debug(f"Загружено COM: {com.port}, {com.baud_rate}, parity={com.parity}, stop_bits={com.stop_bits}, timeout={com.timeout}")
 
-
-    def _on_theme_changed(self, index):
-        theme = "light" if index == 0 else "dark"
-        if self.parent_widget and hasattr(self.parent_widget, "apply_theme"):
-            logger.debug(f"Применение темы из настроек: {theme}")
-            self.parent_widget.apply_theme(theme)
 
     def accept(self):
         try:

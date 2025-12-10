@@ -21,24 +21,7 @@ class StatusIndicator(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-
-        colors = {
-            "light": {
-                "connected": "#4CAF50",
-                "connecting": "#FF9800",
-                "disconnected": "#9E9E9E",
-                "error": "#F44336",
-            },
-            "dark": {
-                "connected": "#66BB6A",
-                "connecting": "#FFB74D",
-                "disconnected": "#78909C",
-                "error": "#EF5350",
-            }
-        }
-
-        palette = colors["dark"] if self.palette().window().color().lightness() < 128 else colors["light"]
-        color = QColor(palette.get(self.status, "#9E9E9E"))
+        color = QColor("#9E9E9E")
 
         painter.setBrush(QBrush(color))
         painter.setPen(Qt.NoPen)
@@ -109,13 +92,3 @@ class ScannerWidget(QWidget):
         if color:
             style += f" color: {color};"
         self.status_label.setStyleSheet(style)
-
-    def set_ws_status(self, status: str):
-        self.status_indicator.set_status(status)
-        tooltip = {
-            "connected": "Подключено к серверу",
-            "connecting": "Подключение...",
-            "disconnected": "Нет соединения",
-            "error": "Ошибка подключения"
-        }.get(status, "Неизвестно")
-        self.status_indicator.setToolTip(tooltip)
