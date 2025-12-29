@@ -1,6 +1,5 @@
-
 from enum import Enum
-from typing import Optional
+from typing import Optional, Tuple
 
 
 class ColorEnum(Enum):
@@ -23,9 +22,7 @@ class ConnectionStatus(Enum):
 
     @classmethod
     def get_color(cls, status: 'ConnectionStatus') -> str:
-        """
-        Возвращает цвет в зависимости от статуса.
-        """
+        """Возвращает цвет в зависимости от статуса."""
         color_map = {
             cls.SCANNER_CONNECTING: ColorEnum.IN_PROGRESS.value,
             cls.SERVER_CONNECTING: ColorEnum.IN_PROGRESS.value,
@@ -34,3 +31,8 @@ class ConnectionStatus(Enum):
             cls.READY: ColorEnum.SUCCESS_COLOR.value,
         }
         return color_map.get(status, ColorEnum.ERROR_COLOR.value)  # По умолчанию ошибка
+
+    @classmethod
+    def get_notification(cls, status: 'ConnectionStatus') -> Tuple[str, str]:
+        """Полное уведомление: (text, color) для UI (color только для кружка)."""
+        return status.value, cls.get_color(status)

@@ -1,19 +1,17 @@
-# ui/scanner_widget.py
-
-from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QLabel, QHBoxLayout, QToolButton, QLineEdit
-)
+from PySide6.QtWidgets import (QWidget, QVBoxLayout, QLabel, QHBoxLayout, QToolButton, QLineEdit)
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtGui import QPainter, QBrush, QColor
+
+from color_and_status import ConnectionStatus  # Ваш enum
 
 
 class StatusIndicator(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setFixedSize(16, 16)
-        self.status = "disconnected"
+        self.status = ConnectionStatus.SCANNER_CONNECTING  # Начальный синий
 
-    def set_status(self, status: str):
+    def set_status(self, status: ConnectionStatus):
         if self.status != status:
             self.status = status
             self.update()
@@ -21,8 +19,9 @@ class StatusIndicator(QWidget):
     def paintEvent(self, event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.Antialiasing)
-        color = QColor("#9E9E9E")
 
+        # Цвет только для кружка — из enum
+        color = QColor(ConnectionStatus.get_color(self.status))
         painter.setBrush(QBrush(color))
         painter.setPen(Qt.NoPen)
         painter.drawEllipse(2, 2, 12, 12)
@@ -36,8 +35,8 @@ class ScannerWidget(QWidget):
         super().__init__()
         self.setWindowTitle("Сканер штрихкодов")
         self._build_ui()
-
-        # Режим всё ещё можно хранить, но он НЕ влияет на видимость поля
+        # Начальный статус: синий ожидание сканера (обновится connect'ом)
+        self.set_status(ConnectionStatus.SCANNER_CONNECTING)
 
     def _build_ui(self):
         layout = QVBoxLayout(self)
@@ -48,13 +47,12 @@ class ScannerWidget(QWidget):
         top_row = QHBoxLayout()
         top_row.setSpacing(6)
 
-        self.status_label = QLabel("Запуск...")
-        self.status_label.setStyleSheet("font-size: 14px; font-weight: bold;")
+        self.status_label = QLabel("")  # ← Убрал "Запуск..." — пустой, обновится set_status
+        self.status_label.setStyleSheet("font-size: 14px; font-weight: bold;")  # Без цвета текста!
         top_row.addWidget(self.status_label)
 
         self.status_indicator = StatusIndicator()
         top_row.addWidget(self.status_indicator)
-
         top_row.addStretch()
 
         self.btn_settings = QToolButton()
@@ -73,7 +71,7 @@ class ScannerWidget(QWidget):
         layout.addWidget(self._input_field)
 
         # Фиксированный размер, подходящий для видимого поля
-        self.setFixedSize(300, 100)
+        self.setFixedSize(400, 100)
 
     def _on_return_pressed(self):
         text = self._input_field.text().strip()
@@ -81,14 +79,12 @@ class ScannerWidget(QWidget):
             self.barcode_submitted.emit(text)
             self._input_field.clear()
 
-
     # Совместимость
     def set_info(self, text: str):
         pass
 
-    def set_status(self, text: str, color: str = None):
-        self.status_label.setText(text)
-        style = "font-size: 14px; font-weight: bold;"
-        if color:
-            style += f" color: {color};"
-        self.status_label.setStyleSheet(style)
+    def set_status(self, status: ConnectionStatus):
+        """Обновлён: только enum; текст без цвета."""
+        text, _ = ConnectionStatus.get_notification(status)  # Только текст
+        self.status_label.setText(text)  # Нет цвета в style!
+        self.status_indicator.set_status(status)  # Цвет только в кружке

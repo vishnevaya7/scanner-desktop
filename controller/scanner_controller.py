@@ -1,9 +1,11 @@
 import logging
+import json
 from PySide6.QtCore import QObject, Signal
+
 from device.port_reader import PortReader
+from scann_manager import barcode_processing
 
 logger = logging.getLogger(__name__)
-
 
 class ScannerController(QObject):
     scan_received = Signal(str)  # Сигнал для внутренних обработчиков (UI, etc.)
@@ -12,7 +14,6 @@ class ScannerController(QObject):
         super().__init__()
         self.ui = ui
         self.settings = settings_controller
-
         self.port_reader = PortReader()
         self.port_reader.data_received.connect(self.handle_com_scan)
 
@@ -26,6 +27,9 @@ class ScannerController(QObject):
         # Подключаем отправку скана в WebSocket (если WS доступен)
         if hasattr(self.settings, 'ws') and self.settings.ws:
             self.scan_received.connect(self._send_to_websocket)
+            logger.debug("Подключение сканов к WebSocket")
+        else:
+            logger.warning("Settings не имеет ws — сканы не отправляются в сервер")
 
         # Инициализируем COM-порт (всегда)
         self._init_com_port()
@@ -54,13 +58,35 @@ class ScannerController(QObject):
 
     def _send_to_websocket(self, code: str):
         """Отправка скана в WebSocket (если подключен)."""
-        if hasattr(self.settings, 'ws') and self.settings.ws:
-            ws = self.settings.ws
-            if ws.token and ws.ws.isValid() and code:  # Проверяем токен, соединение и непустой код
-                ws.send_scan(code)
-                logger.debug(f"Скан отправлен в WS: {code[:20]}...")
+        if not hasattr(self.settings, 'ws') or not self.settings.ws:
+            logger.warning("WS недоступен в settings — скан не отправлен")
+            return
+
+        ws = self.settings.ws
+        registered = ws.registered  # Флаг успешной регистрации
+        int_code = None
+
+        # Проверяем, является ли code целым числом (или строкой, которую можно преобразовать в int)
+        try:
+            int_code = int(code)
+            is_integer = True
+        except (ValueError, TypeError):
+            is_integer = False
+
+        is_valid = ws.ws.isValid() and is_integer and registered
+        has_code = bool(int_code) if is_integer else False  # bool(0) = False; если 0 валиден, замените на True
+
+        try:
+            if is_valid and has_code:
+                data = barcode_processing(int_code)
+                platform = data.get("platform")  # Платформа из обработки или дефолт
+                product = data.get("product", int_code)  # Продукт из обработки или из кода
+                ws.send_scan(product, platform)
+                logger.debug(f"Скан отправлен в WS: product={product}, platform={platform} (registered: {registered}, valid: {is_valid})")
             else:
-                logger.warning("WebSocket не готов или код пуст — скан не отправлен")
+                logger.warning(f"WebSocket не готов для скана: registered={registered}, valid={is_valid}, code_len={len(code or '')}")
+        except AttributeError as ex:
+            logger.error(ex)
 
     def close(self):
         logger.debug("Закрытие ScannerController...")

@@ -1,6 +1,6 @@
 backend:
   address: localhost:8000
-  login: admin
+  login: user
 enable_logs: false
 scan:
   com:

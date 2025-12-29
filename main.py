@@ -11,6 +11,7 @@ from config.yaml_config import Config
 from controller.setting_controller import SettingsController
 from ui.scanner_widget import ScannerWidget
 from controller.scanner_controller import ScannerController
+from color_and_status import ColorEnum, ConnectionStatus
 
 # Вызовите это в самом начале main()
 setup_logging(level=logging.DEBUG)
@@ -18,30 +19,34 @@ setup_logging(level=logging.DEBUG)
 CONFIG_PATH = Path(__file__).with_name("application.yaml")
 logging.info(f"[MAIN] Конфиг: {CONFIG_PATH.resolve()}")
 
-
 def create_tray_icon(status: str = "disconnected") -> QIcon:
     """Генерирует иконку с цветом в зависимости от статуса."""
     pixmap = QPixmap(32, 32)
     pixmap.fill(Qt.transparent)
 
-    # Цвета статуса
+    # Соответствие статусов цветам из ColorEnum
     status_colors = {
-        "connected": "#4CAF50",
-        "connecting": "#FF9800",
-        "disconnected": "#9E9E9E",
-        "error": "#F44336",
+        "connected": ColorEnum.SUCCESS_COLOR.value,
+        "connecting": ColorEnum.IN_PROGRESS.value,
+        "disconnected": "#9E9E9E",  # Серый по умолчанию
+        "error": ColorEnum.ERROR_COLOR.value,
     }
-    color = QColor(status_colors.get(status, "#9E9E9E"))
+    
+    # Получаем цвет из статуса соединения, если передан объект ConnectionStatus
+    if hasattr(status, 'value') and hasattr(status, 'get_color'):
+        color = QColor(status.get_color(status))
+    else:
+        # Или используем цвет по умолчанию для строкового статуса
+        color = QColor(status_colors.get(status, "#9E9E9E"))
 
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.Antialiasing)
-    painter.setBrush(QColor(color))
+    painter.setBrush(color)
     painter.setPen(Qt.NoPen)
     painter.drawEllipse(6, 6, 20, 20)  # кружок
     painter.end()
 
     return QIcon(pixmap)
-
 
 def main():
     app = QApplication(sys.argv)
@@ -58,7 +63,7 @@ def main():
 
     # Создаём трей
     tray_icon = QSystemTrayIcon(parent=app)
-    tray_icon.setIcon(create_tray_icon("disconnected"))
+    tray_icon.setIcon(create_tray_icon(ConnectionStatus.SCANNER_CONNECTING))
     tray_icon.show()
 
     # Меню
@@ -75,7 +80,10 @@ def main():
     def open_settings():
         ui.settings_requested.emit()
 
-    def update_tray_icon(status: str):
+    def update_tray_icon(status):
+        """Обновляет иконку в трее в зависимости от статуса.
+        Принимает как строковый статус, так и объект ConnectionStatus.
+        """
         tray_icon.setIcon(create_tray_icon(status))
 
     config = Config.load(CONFIG_PATH)
@@ -108,12 +116,11 @@ def main():
     ui.closeEvent = on_close
 
     # Отложенная инициализация контроллера (подключение) после отрисовки UI
-    # Увеличиваем задержку до 100 мс, чтобы дать время на полную отрисовку, особенно в debug
     def init_controller():
         logging.info("[MAIN] Инициализация контроллера...")
         controller_ref[0] = ScannerController(ui=ui, settings_controller=settings_controller)
         logging.info("[MAIN] Контроллер инициализирован.")
-
+    init_controller()
     sys.exit(app.exec())
 
 if __name__ == "__main__":
